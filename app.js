@@ -1,0 +1,192 @@
+'use strict';
+(() => {
+  const $=s=>document.querySelector(s);
+  const tabs=[...document.querySelectorAll('nav button')];
+  const labels={new:'未学習',review:'復習',known:'覚えた'};
+  const key='spi-vocab.v1';
+  const records=window.cards||[];
+  if(!records.length){
+    $('main').textContent='カードを取得できませんでした。ページを再読み込みしてください。';
+    $('#library').disabled=true;
+    return;
+  }
+  const byWord=new Map(records.map(c=>[c.word,c]));
+  const words=[...byWord.keys()];
+  let stored={};
+  try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{$('#warning').hidden=false}
+  const marks=stored.marks||{};
+  let mode=tabs.some(b=>b.dataset.mode===stored.mode)?stored.mode:'all';
+  let shuffle=!!stored.shuffle;
+  let deck=[],pos=0,back=false,end=false;
+  const history=[];
+  const status=w=>marks[w]||'new';
+  const pool=()=>words.filter(w=>mode==='all'||mode===status(w));
+  function save(){
+    try{
+      localStorage.setItem(key,JSON.stringify({marks,mode,shuffle,deck,pos,end}));
+    }catch{$('#warning').hidden=false}
+  }
+  function reset(word){
+    deck=pool();
+    if(shuffle){
+      for(let i=deck.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [deck[i],deck[j]]=[deck[j],deck[i]];
+      }
+    }
+    pos=Math.max(0,deck.indexOf(word));
+    end=!deck.length;
+    back=false;
+    draw();
+  }
+  function setMode(name,word){
+    mode=name;
+    reset(word);
+  }
+  function draw(){
+    const count={new:0,review:0,known:0};
+    words.forEach(w=>count[status(w)]++);
+    $('#count').textContent=count.known+' / '+words.length+' 語';
+    $('#percent').textContent=Math.floor(100*count.known/words.length)+'%';
+    $('progress').max=words.length;
+    $('progress').value=count.known;
+    for(const b of tabs){
+      const k=b.dataset.mode;
+      b.setAttribute('aria-pressed',k===mode);
+      if(k!=='all')b.querySelector('small').textContent=count[k];
+    }
+    $('#shuffle').setAttribute('aria-pressed',shuffle);
+    $('#shuffle').disabled=end;
+    $('#undo').disabled=!history.length;
+    $('#position').textContent=deck.length?(pos+1)+' / '+deck.length:'';
+    $('#card').hidden=end;
+    $('#end').hidden=!end;
+    $('.actions').hidden=end;
+    if(end){
+      const empty=!deck.length;
+      $('#end h2').textContent=empty?({review:'復習する単語はありません',known:'まだ覚えた単語はありません',new:'すべて学習済みです'})[mode]:'このセットは終了です';
+      $('#end p').textContent=empty&&mode==='review'?'意味を見た後に「復習する」を押すと、ここで練習できます。':'全'+words.length+'語のうち、覚えた語は'+count.known+'語、復習は'+count.review+'語です。';
+      const nextMode=(!empty&&count.review)?'review':'all';
+      $('#restart').textContent=nextMode==='review'?'復習する語を練習':'すべての語から始める';
+      $('#restart').onclick=()=>setMode(nextMode);
+    }else{
+      const c=byWord.get(deck[pos]);
+      $('#prev').disabled=pos===0;
+      const state=status(c.word);
+      $('#badge').dataset.state=state;
+      $('#badge').textContent=labels[state];
+      $('#word').textContent=c.word;
+      $('#word').classList.toggle('long',c.word.length>=5);
+      $('#reading').textContent=back?c.reading:'';
+      $('#meaning').textContent=back?c.meaning:'';
+      $('#example').textContent=back?c.example:'';
+      $('#definition').hidden=!back;
+      $('#card').classList.toggle('back',back);
+      $('#card').setAttribute('aria-label',back?[c.word,c.reading,c.meaning,'例文',c.example,'単語に戻る'].join('。'):c.word+'。意味を見る');
+      const verb=matchMedia('(pointer:fine)').matches?'クリック':'タップ';
+      $('#prompt').textContent=verb+(back?'して単語に戻る':'して意味を見る');
+      $('#reveal').hidden=back;
+      $('#review').hidden=$('#known').hidden=!back;
+      const face=$('#face');
+      face.classList.remove('animate');
+      void face.offsetWidth;
+      face.classList.add('animate');
+    }
+    save();
+  }
+  function flip(){
+    if(end)return;
+    back=!back;
+    draw();
+  }
+  function step(delta){
+    if(end||pos+delta<0)return;
+    if(pos+delta===deck.length)end=true;
+    else pos+=delta;
+    back=false;
+    draw();
+  }
+  function rate(value){
+    if(end||!back)return;
+    const w=deck[pos];
+    history.push({mode,shuffle,deck,pos,before:status(w)});
+    if(history.length>50)history.shift();
+    marks[w]=value;
+    step(1);
+  }
+  $('#undo').onclick=()=>{
+    const old=history.pop();
+    if(!old)return;
+    ({mode,shuffle,deck,pos}=old);
+    marks[deck[pos]]=old.before;
+    end=false;
+    back=true;
+    draw();
+  };
+  for(const b of tabs)b.onclick=()=>setMode(b.dataset.mode);
+  $('#shuffle').onclick=()=>{shuffle=!shuffle;reset()};
+  $('#card').onclick=$('#reveal').onclick=flip;
+  const card=$('#card');
+  let touch=null;
+  card.addEventListener('touchstart',e=>{
+    touch=e.touches.length===1?e.touches[0]:null;
+  },{passive:true});
+  card.addEventListener('touchend',e=>{
+    if(!touch||e.touches.length)return;
+    const dx=e.changedTouches[0].clientX-touch.clientX;
+    const dy=e.changedTouches[0].clientY-touch.clientY;
+    touch=null;
+    if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*2){
+      e.preventDefault();
+      step(dx<0?1:-1);
+    }
+  },{passive:false});
+  $('#prev').onclick=()=>step(-1);
+  $('#next').onclick=()=>step(1);
+  $('#review').onclick=()=>rate('review');
+  $('#known').onclick=()=>rate('known');
+  function kana(str){
+    return str.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).toLowerCase();
+  }
+  function search(){
+    const box=$('#results'),query=kana($('input').value.trim());
+    box.replaceChildren();
+    for(const c of records){
+      if(query&&!kana([c.word,c.reading,c.meaning].join(' ')).includes(query))continue;
+      const b=document.createElement('button');
+      b.textContent=c.word;
+      const reading=document.createElement('small');
+      reading.textContent=c.reading;
+      const badge=document.createElement('b');
+      badge.textContent=labels[status(c.word)];
+      b.append(reading,badge);
+      b.onclick=()=>{
+        $('dialog').close();
+        setMode('all',c.word);
+      };
+      box.append(b);
+    }
+    if(!box.childElementCount)box.textContent='一致する単語はありません。';
+    box.scrollTop=0;
+  }
+  $('#library').onclick=()=>{
+    $('input').value='';
+    search();
+    $('dialog').showModal();
+  };
+  $('input').oninput=search;
+  document.addEventListener('keydown',e=>{
+    if($('dialog').open||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+    if(e.key===' '&&!end){e.preventDefault();flip()}
+    if(e.key==='ArrowRight')step(1);
+    if(e.key==='ArrowLeft')step(-1);
+    if(e.key==='1')rate('review');
+    if(e.key==='2')rate('known');
+  });
+  if(Array.isArray(stored.deck)&&stored.deck.length&&stored.deck.every(w=>byWord.has(w))&&stored.deck[stored.pos]&&(mode!=='all'||words.length===stored.deck.length)){
+    deck=stored.deck;
+    pos=stored.pos;
+    end=stored.end;
+    draw();
+  }else reset();
+})();
