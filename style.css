@@ -319,3 +319,52 @@ mark{color:var(--green);background:linear-gradient(transparent 64%,#bde9d9 64%);
 }
 @media(max-height:600px){#pin{top:0;right:76px}}
 @media(max-height:480px){#results{max-height:none}#covers{background:var(--paper);position:sticky;bottom:0;z-index:2}dialog:has(#study-matches:not([hidden])) #covers{position:static}}
+
+/* Card hierarchy and practice actions */
+#meter,#front{display:none}
+.actions #restart{margin:0;padding:0 8px}
+.stack:has(#end:not([hidden])) #recorded{top:12px;z-index:1}
+#results mark{padding:0;font:inherit;color:inherit}
+#results .concealed mark{color:transparent;background:none}
+#study-tools{flex:none}
+#study-matches small{font:inherit}
+@media(max-width:580px){
+ header{gap:8px}
+ #meter{display:block;margin-left:auto;font-size:13px;font-weight:700;white-space:nowrap;color:var(--green)}
+ .band{width:4px}
+ .stack #card{box-shadow:0 4px 14px #243a2b12}
+ #badge[data-state=new]{background:none}
+ #practice{width:160px}
+ #practice button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #165c5226}
+ .stack #card:not(.back) #word.short{font-size:clamp(60px,19vw,74px);line-height:1.2}
+ .stack #card:not(.back) #reading{font-size:16px;min-height:24px;letter-spacing:.08em;text-wrap:balance}
+ .reading-mode #card:not(.back) #reading:empty:before{content:'読みは？';font-size:14px}
+ #front{display:inline-flex;position:absolute;top:6px;right:123px;width:64px;min-height:44px;gap:4px;color:var(--green);font-size:13px}
+ #front svg{width:18px}
+ .stack #card #meaning{font-size:clamp(20px,5.7vw,22px);line-height:1.5}
+ .stack #card #definition .sentence{background:none;border-radius:0;border-left:3px solid #bde9d9;margin-top:20px;padding:2px 0 2px 14px}
+ .tools{grid-template-columns:1fr 1.3fr 1.3fr 1fr;gap:4px;margin-top:12px}
+ .tools :is(#prev,#next):enabled{background:var(--paper);box-shadow:inset 0 0 0 1px var(--rule)}
+ .tools button{outline-offset:-3px}
+ .stack #end.result{padding-block:54px 64px;gap:8px}
+ #end.result h2{margin:0}
+ #study-tools:has(#study-matches:not([hidden])){
+  display:flex;align-items:center;gap:8px;border-top:1px solid var(--rule);padding:8px 0 max(8px,env(safe-area-inset-bottom))
+ }
+ #study-tools:has(#study-matches:not([hidden])) #covers{padding:0;border:0;position:static}
+ #study-tools:has(#study-matches:not([hidden])) #covers button{width:64px;flex:none;height:48px;padding-inline:10px;line-height:1.3}
+ #study-matches{flex:1;padding:0;border:0}
+ #study-matches button{flex-direction:column;gap:1px;line-height:1.25}
+ #study-matches small{font-size:12px}
+ dialog:has(input:focus) #study-tools{display:none}
+}
+@media(max-width:580px) and (max-height:600px){
+ #front{top:0;right:120px}
+ .tools{margin-top:8px}
+ .actions{margin-top:10px}
+ .stack #card #definition .sentence{margin-top:12px}
+}
+@media(max-height:480px){
+ #results .preview{scroll-margin-bottom:80px}
+ #study-tools{position:sticky;bottom:0;background:var(--paper);z-index:2}
+}
