@@ -49,6 +49,9 @@
    </span>
    <span class="flip"><svg><use href="#flip"/></svg><span id="prompt"></span></span>
   </button>
+  <div id="practice" role="group" aria-label="練習する内容">
+   <button data-kind="meaning">意味</button><button data-kind="reading">読み</button>
+  </div>
   <section id="end" hidden>
    <img src="icon.svg" width="52" height="52" alt="">
    <h2></h2><p></p>
@@ -56,13 +59,13 @@
   </section>
  </div>
  <div class="actions">
-  <button id="reveal"><svg><use href="#flip"/></svg>意味を見る</button>
+  <button id="reveal"><svg><use href="#flip"/></svg><span>意味を見る</span></button>
   <button id="review" hidden><svg><use href="#repeat"/></svg>復習する</button>
   <button id="known" hidden><svg><use href="#tick"/></svg>覚えた</button>
  </div>
  <div class="tools">
   <button id="prev" aria-label="前のカード"><svg><use href="#arrow"/></svg>前へ</button>
-  <button id="undo" disabled><svg><use href="#undo-icon"/></svg>判定を戻す</button>
+  <button id="undo" disabled><svg><use href="#undo-icon"/></svg><span>判定を戻す</span></button>
   <button id="shuffle" aria-pressed="false"><svg><use href="#mix"/></svg><span>シャッフル</span></button>
   <button id="next" aria-label="次のカード"><svg><use href="#arrow"/></svg>次へ</button>
  </div>

@@ -249,3 +249,20 @@ mark{color:var(--green);background:linear-gradient(transparent 64%,#bde9d9 64%);
 @media(max-height:480px){
  dialog form{position:sticky;top:0;z-index:2;flex:none;margin-inline:-18px;padding:4px 18px;background:var(--paper)}
 }
+#practice{display:flex;position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:1;width:176px;background:#e4eae1;border-radius:13px;padding:2px}
+#practice button{flex:1;min-height:44px;font-size:14px;font-weight:700;color:var(--muted)}
+#practice button[aria-pressed=true]{background:var(--paper);color:var(--green);box-shadow:0 1px 4px #17332e1c}
+.stack #card:not(.back),.stack #end{padding-bottom:64px}
+#card:not(.back) .flip{bottom:68px}
+.reading-mode .stack #card.back #reading{font-size:20px;color:var(--green);font-weight:650}
+#results>button:after{content:'';width:7px;height:7px;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);flex:none;margin:0 4px}
+#results>button[aria-expanded=true]:after{transform:rotate(225deg)}
+#results>button[aria-expanded=true]{background:#eef5ed;border-color:transparent}
+#results .preview{padding:0 18px 12px;background:#eef5ed;border-bottom:1px solid var(--rule)}
+#results .preview p{padding:0;text-align:left;font-size:14px;line-height:1.65;color:var(--ink);overflow-wrap:anywhere}
+#results .preview button{display:flex;width:auto;min-height:44px;margin:6px 0 0 auto;padding:0 14px;border:1px solid var(--rule);border-radius:12px;background:var(--paper);color:var(--green);font:650 13px system-ui,sans-serif}
+@media(max-height:600px){
+ #end img{display:none}
+ .stack #end{padding-top:10px;gap:6px}
+ #end #restart{margin-top:0}
+}

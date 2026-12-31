@@ -14,19 +14,20 @@
   const words=[...byWord.keys()];
   let stored={};
   try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{$('#warning').hidden=false}
-  const marks=stored.marks||{};
+  const progress={meaning:stored.marks||{},reading:stored.readings||{}};
+  let kind=stored.kind==='reading'?'reading':'meaning';
   let mode=tabs.some(b=>b.dataset.mode===stored.mode)?stored.mode:'all';
   let shuffle=!!stored.shuffle;
   let deck=[],pos=0,back=false,end=false;
   const history=[];
-  const status=w=>marks[w]||'new';
+  const status=w=>progress[kind][w]||'new';
   const pool=()=>words.filter(w=>mode==='all'||mode===status(w));
   function save(){
     try{
-      localStorage.setItem(key,JSON.stringify({marks,mode,shuffle,deck,pos,end}));
+      localStorage.setItem(key,JSON.stringify({marks:progress.meaning,readings:progress.reading,kind,mode,shuffle,deck,pos,end}));
     }catch{$('#warning').hidden=false}
   }
-  function reset(word){
+  function reset(word,keepFirst=false){
     deck=pool();
     if(shuffle){
       for(let i=deck.length-1;i>0;i--){
@@ -34,6 +35,7 @@
         [deck[i],deck[j]]=[deck[j],deck[i]];
       }
     }
+    if(keepFirst&&shuffle&&deck.includes(word))deck.unshift(...deck.splice(deck.indexOf(word),1));
     pos=Math.max(0,deck.indexOf(word));
     end=!deck.length;
     back=false;
@@ -41,9 +43,16 @@
   }
   function setMode(name,word){
     mode=name;
-    reset(word);
+    reset(word,true);
   }
   function draw(){
+    const reading=kind==='reading';
+    const reveal=reading?'読みを見る':'意味を見る';
+    $('#practice').hidden=back&&!end;
+    document.body.classList.toggle('reading-mode',reading);
+    for(const b of $('#practice').children)b.setAttribute('aria-pressed',b.dataset.kind===kind);
+    $('#reveal span').textContent=reveal;
+    $('#undo span').textContent=history.at(-1)?.sortOnly?'元の位置へ':'判定を戻す';
     const count={new:0,review:0,known:0};
     words.forEach(w=>count[status(w)]++);
     $('#count').textContent=count.known+' / '+words.length+' 語';
@@ -68,9 +77,9 @@
     if(end){
       const empty=!deck.length;
       $('#end h2').textContent=empty?({review:'復習する単語はありません',known:'まだ覚えた単語はありません',new:'すべて学習済みです'})[mode]:'このセットは終了です';
-      $('#end p').textContent=empty&&mode==='review'?'意味を見た後に「復習する」を押すと、ここで練習できます。':'全'+words.length+'語のうち、覚えた語は'+count.known+'語、復習は'+count.review+'語です。';
+      $('#end p').textContent=empty&&mode==='review'?reveal.slice(0,-2)+'見た後に「復習する」を押すと、ここで練習できます。':'全'+words.length+'語のうち、覚えた語は'+count.known+'語、復習は'+count.review+'語です。';
       const nextMode=(!empty&&count.review)?'review':'all';
-      $('#restart').textContent=nextMode==='review'?'復習する語を練習':'すべての語から始める';
+      $('#restart').textContent=nextMode==='review'?'復習 '+count.review+'語を練習':'すべての語から始める';
       $('#restart').onclick=()=>setMode(nextMode);
     }else{
       const c=byWord.get(deck[pos]);
@@ -80,7 +89,7 @@
       $('#badge').textContent=labels[state];
       $('#word').textContent=c.word;
       $('#word').classList.toggle('long',c.word.length>=5);
-      $('#reading').textContent=back?c.reading:'';
+      $('#reading').textContent=back||!reading?c.reading:'';
       $('#meaning').textContent=back?c.meaning:'';
       const example=$('#example');
       example.replaceChildren();
@@ -96,9 +105,9 @@
       $('#definition').hidden=!back;
       $('#definition').scrollTop=0;
       $('#card').classList.toggle('back',back);
-      $('#card').setAttribute('aria-label',back?[c.word,c.reading,c.meaning,'例文',c.example,'単語に戻る'].join('。'):c.word+'。意味を見る');
+      $('#card').setAttribute('aria-label',back?[c.word,c.reading,c.meaning,'例文',c.example,'単語に戻る'].join('。'):c.word+'。'+(reading?'':c.reading+'。')+reveal);
       const verb=matchMedia('(pointer:fine)').matches?'クリック':'タップ';
-      $('#prompt').textContent=verb+(back?'して単語に戻る':'して意味を見る');
+      $('#prompt').textContent=verb+(back?'して単語に戻る':'して'+reveal);
       $('#reveal').hidden=back;
       $('#review').hidden=$('#known').hidden=!back;
       const face=$('#face');
@@ -120,25 +129,32 @@
     back=false;
     draw();
   }
+  for(const b of $('#practice').children)b.onclick=()=>{
+    if(kind===b.dataset.kind)return;
+    kind=b.dataset.kind;
+    reset(end?undefined:deck[pos],true);
+  };
+  function checkpoint(sortOnly){
+    history.push({kind,mode,shuffle,deck,pos,back,sortOnly,before:status(deck[pos])});
+    if(history.length>50)history.shift();
+  }
   function rate(value){
     if(end||!back)return;
     const w=deck[pos];
-    history.push({mode,shuffle,deck,pos,before:status(w)});
-    if(history.length>50)history.shift();
-    marks[w]=value;
+    checkpoint(false);
+    progress[kind][w]=value;
     step(1);
   }
   $('#undo').onclick=()=>{
     const old=history.pop();
     if(!old)return;
-    ({mode,shuffle,deck,pos}=old);
-    marks[deck[pos]]=old.before;
+    ({kind,mode,shuffle,deck,pos,back}=old);
+    if(!old.sortOnly)progress[kind][deck[pos]]=old.before;
     end=false;
-    back=true;
     draw();
   };
   for(const b of tabs)b.onclick=()=>setMode(b.dataset.mode);
-  $('#shuffle').onclick=()=>{shuffle=!shuffle;reset()};
+  $('#shuffle').onclick=()=>{checkpoint(true);shuffle=!shuffle;reset(deck[pos],true)};
   $('#card').onclick=$('#reveal').onclick=flip;
   const card=$('#card');
   let touch=null;
@@ -191,9 +207,29 @@
       definition.textContent=c.meaning;
       entry.append(definition);
       b.append(entry,badge);
+      b.setAttribute('aria-expanded','false');
       b.onclick=()=>{
-        $('dialog').close();
-        setMode('all',c.word);
+        const open=box.querySelector('button[aria-expanded=true]');
+        if(open){
+          open.setAttribute('aria-expanded','false');
+          open.nextElementSibling.remove();
+          if(open===b)return;
+        }
+        const preview=document.createElement('div');
+        preview.className='preview';
+        const example=document.createElement('p');
+        example.textContent='例文　'+c.example;
+        const start=document.createElement('button');
+        start.textContent='この語から練習';
+        start.onclick=()=>{
+          $('dialog').close();
+          if(!end)checkpoint(true);
+          setMode('all',c.word);
+        };
+        preview.append(example,start);
+        b.setAttribute('aria-expanded','true');
+        b.after(preview);
+        preview.scrollIntoView({block:'nearest'});
       };
       box.append(b);
     }
