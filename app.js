@@ -27,8 +27,8 @@
       localStorage.setItem(key,JSON.stringify({marks:progress.meaning,readings:progress.reading,kind,mode,shuffle,deck,pos,end}));
     }catch{$('#warning').hidden=false}
   }
-  function reset(word,keepFirst=false){
-    deck=pool();
+  function reset(word,keepFirst=false,items=pool()){
+    deck=items;
     if(shuffle){
       for(let i=deck.length-1;i>0;i--){
         const j=Math.floor(Math.random()*(i+1));
@@ -46,6 +46,8 @@
     reset(word,true);
   }
   function draw(){
+    $('#recorded').hidden=true;
+    $('#undo').classList.remove('recent');
     const reading=kind==='reading';
     const reveal=reading?'読みを見る':'意味を見る';
     $('#practice').hidden=back&&!end;
@@ -78,9 +80,21 @@
       const empty=!deck.length;
       $('#end h2').textContent=empty?({review:'復習する単語はありません',known:'まだ覚えた単語はありません',new:'すべて学習済みです'})[mode]:'このセットは終了です';
       $('#end p').textContent=empty&&mode==='review'?reveal.slice(0,-2)+'見た後に「復習する」を押すと、ここで練習できます。':'全'+words.length+'語のうち、覚えた語は'+count.known+'語、復習は'+count.review+'語です。';
+      const complete=mode==='review'&&!empty;
+      $('#end').classList.toggle('result',complete);
+      if(complete){
+        const learned=deck.filter(w=>status(w)==='known').length;
+        const left=deck.filter(w=>status(w)==='review');
+        $('#end h2').textContent=learned?learned+'語、覚えました':'ひと回りしました';
+        $('#end p').textContent='今回 '+deck.length+'語　残り '+left.length+'語';
+        const next=left.length?'review':count.review?'more':count.new?'new':'all';
+        $('#restart').textContent=left.length?'残り'+left.length+'語をもう一度':count.review?'他の復習語へ':count.new?'未学習へ進む':'すべての語から始める';
+        $('#restart').onclick=()=>left.length?reset(undefined,false,left.slice()):setMode(next==='more'?'review':next);
+      }else{
       const nextMode=(!empty&&count.review)?'review':'all';
       $('#restart').textContent=nextMode==='review'?'復習 '+count.review+'語を練習':'すべての語から始める';
       $('#restart').onclick=()=>setMode(nextMode);
+      }
     }else{
       const c=byWord.get(deck[pos]);
       $('#prev').disabled=pos===0;
@@ -144,6 +158,15 @@
     checkpoint(false);
     progress[kind][w]=value;
     step(1);
+    $('#undo').classList.add('recent');
+    if(!end){
+      const message=$('#recorded');
+      const term=document.createElement('span');
+      term.textContent=w;
+      message.replaceChildren(value==='known'?'✓ ':'↻ ',term,'を「'+labels[value]+'」に記録');
+      message.dataset.state=value;
+      message.hidden=false;
+    }
   }
   $('#undo').onclick=()=>{
     const old=history.pop();
@@ -191,9 +214,11 @@
     for(const filter of $('#scope').children)filter.setAttribute('aria-pressed',filter.dataset.scope===scope);
     const box=$('#results'),query=kana($('input').value.trim());
     box.replaceChildren();
+    const matches=[];
     for(const c of records){
       if(scope!=='all'&&status(c.word)!==scope)continue;
       if(query&&!kana([c.word,c.reading,c.meaning].join(' ')).includes(query))continue;
+      matches.push(c.word);
       const b=document.createElement('button');
       const entry=document.createElement('span');
       entry.textContent=c.word;
@@ -233,8 +258,21 @@
       };
       box.append(b);
     }
+    const practice=$('#study-matches button');
+    $('#study-matches').hidden=scope!=='review'||!matches.length;
+    practice.textContent=(kind==='reading'?'読み':'意味')+'の復習 '+matches.length+'語を練習';
+    practice.onclick=()=>{
+      if(!end)checkpoint(true);
+      $('dialog').close();
+      mode='review';
+      reset(undefined,false,matches.slice());
+    };
     $('#hits').textContent=box.childElementCount+' 語';
-    if(!box.childElementCount)box.textContent='見つかりませんでした';
+    if(!matches.length){
+      const empty=document.createElement('p');
+      empty.textContent='見つかりませんでした';
+      box.append(empty);
+    }
     const note=document.createElement('p');
     note.textContent='学習記録はこのブラウザに保存されます';
     box.append(note);
@@ -248,6 +286,9 @@
     if(matchMedia('(pointer:fine)').matches)$('input').focus();
   };
   $('input').oninput=search;
+  $('input').onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.target.blur()}
+  };
   const viewport=window.visualViewport;
   function fitLibrary(){
     if(!viewport||viewport.scale!==1)return;

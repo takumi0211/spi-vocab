@@ -266,3 +266,25 @@ mark{color:var(--green);background:linear-gradient(transparent 64%,#bde9d9 64%);
  .stack #end{padding-top:10px;gap:6px}
  #end #restart{margin-top:0}
 }
+
+#recorded{display:flex;align-items:center;gap:3px;position:absolute;top:52px;left:50%;transform:translateX(-50%);max-width:calc(100% - 48px);border-radius:16px;padding:0 12px;height:28px;pointer-events:none;font-size:13px;font-weight:700;white-space:nowrap;background:#e1ede6;color:#165c52}
+#recorded span{overflow:hidden;text-overflow:ellipsis}
+#recorded[data-state=review]{background:#fbe9dc;color:#96451f}
+#undo.recent{background:var(--pale);box-shadow:inset 0 0 0 1px #165c5222}
+#end.result img{display:none}
+#end.result h2{font:650 28px/1.4 var(--serif);color:var(--green)}
+#end.result #restart{width:100%;max-width:320px;min-height:52px}
+#study-matches{border-top:1px solid var(--rule);padding-top:10px;flex:none;background:var(--paper)}
+#study-matches button{width:100%;height:48px;border-radius:14px;background:var(--green);color:#fff;font-weight:700;font-size:16px}
+@media(max-width:580px){
+ #study-matches{padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+ dialog:has(input:focus) #study-matches{display:none}
+ dialog:has(#study-matches:not([hidden])) #results{padding-bottom:12px}
+ .stack #end.result{padding-bottom:72px}
+ #end.result h2,#end.result #restart{margin-top:auto}
+}
+@media(max-height:600px){
+ #recorded{top:43px;height:24px;font-size:12px}
+ #end.result h2{font-size:23px}
+}
+@media(min-width:581px){nav{margin-bottom:16px}}
