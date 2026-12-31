@@ -62,8 +62,8 @@
  </div>
  <div class="tools">
   <button id="prev" aria-label="前のカード"><svg><use href="#arrow"/></svg>前へ</button>
-  <button id="undo" disabled><svg><use href="#undo-icon"/></svg>取り消す</button>
-  <button id="shuffle" aria-pressed="false"><svg><use href="#mix"/></svg>シャッフル</button>
+  <button id="undo" disabled><svg><use href="#undo-icon"/></svg>判定を戻す</button>
+  <button id="shuffle" aria-pressed="false"><svg><use href="#mix"/></svg><span>シャッフル</span></button>
   <button id="next" aria-label="次のカード"><svg><use href="#arrow"/></svg>次へ</button>
  </div>
  <footer><span class="keys">Space でめくる　← → で移動　1 で復習　2 で覚えた</span></footer>
@@ -71,6 +71,7 @@
 <dialog aria-labelledby="heading">
  <form method="dialog"><h2 id="heading">単語一覧 <small id="hits"></small></h2><button aria-label="閉じる" autofocus><svg><use href="#close"/></svg></button></form>
  <input type="search" placeholder="単語・読み・意味から探す" aria-label="単語・読み・意味から探す" enterkeyhint="search">
+ <div id="scope" role="group" aria-label="学習状況で絞り込み"></div>
  <div id="results"></div>
 </dialog>
 <noscript>JavaScriptを有効にしてください。</noscript>

@@ -58,6 +58,7 @@
     }
     $('#shuffle').setAttribute('aria-pressed',shuffle);
     $('#shuffle').disabled=end;
+    $('#shuffle span').textContent=shuffle?'順番に戻す':'シャッフル';
     $('#undo').disabled=!history.length;
     $('#position').textContent=deck.length?(pos+1)+' / '+deck.length:'';
     $('#prev').disabled=$('#next').disabled=end;
@@ -162,10 +163,20 @@
   function kana(str){
     return str.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).toLowerCase();
   }
+  let scope='all';
+  for(const tab of tabs){
+    const filter=document.createElement('button');
+    filter.textContent=tab.firstChild.textContent.trim();
+    filter.dataset.scope=tab.dataset.mode;
+    filter.onclick=()=>{scope=filter.dataset.scope;search()};
+    $('#scope').append(filter);
+  }
   function search(){
+    for(const filter of $('#scope').children)filter.setAttribute('aria-pressed',filter.dataset.scope===scope);
     const box=$('#results'),query=kana($('input').value.trim());
     box.replaceChildren();
     for(const c of records){
+      if(scope!=='all'&&status(c.word)!==scope)continue;
       if(query&&!kana([c.word,c.reading,c.meaning].join(' ')).includes(query))continue;
       const b=document.createElement('button');
       const entry=document.createElement('span');
@@ -194,6 +205,7 @@
     box.scrollTop=0;
   }
   $('#library').onclick=()=>{
+    scope='all';
     $('input').value='';
     search();
     $('dialog').showModal();
