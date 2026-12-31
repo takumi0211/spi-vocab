@@ -16,15 +16,16 @@
   try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{$('#warning').hidden=false}
   const progress={meaning:stored.marks||{},reading:stored.readings||{}};
   let kind=stored.kind==='reading'?'reading':'meaning';
-  let mode=tabs.some(b=>b.dataset.mode===stored.mode)?stored.mode:'all';
+  const pins=new Set((Array.isArray(stored.pins)?stored.pins:[]).filter(w=>byWord.has(w)));
+  let mode=stored.mode==='pinned'?'pinned':tabs.some(b=>b.dataset.mode===stored.mode)?stored.mode:'all';
   let shuffle=!!stored.shuffle;
   let deck=[],pos=0,back=false,end=false;
   const history=[];
   const status=w=>progress[kind][w]||'new';
-  const pool=()=>words.filter(w=>mode==='all'||mode===status(w));
+  const pool=()=>words.filter(w=>mode==='all'||(mode==='pinned'?pins.has(w):mode===status(w)));
   function save(){
     try{
-      localStorage.setItem(key,JSON.stringify({marks:progress.meaning,readings:progress.reading,kind,mode,shuffle,deck,pos,end}));
+      localStorage.setItem(key,JSON.stringify({pins:[...pins],marks:progress.meaning,readings:progress.reading,kind,mode,shuffle,deck,pos,end}));
     }catch{$('#warning').hidden=false}
   }
   function reset(word,keepFirst=false,items=pool()){
@@ -45,7 +46,22 @@
     mode=name;
     reset(word,true);
   }
+  function more(){
+    const d=$('#definition');
+    $('#more').hidden=end||!back||d.scrollHeight-d.clientHeight-d.scrollTop<=8;
+  }
+  $('#definition').addEventListener('scroll',more,{passive:true});
+  new ResizeObserver(more).observe($('#definition'));
+  $('#pin').onclick=()=>{
+    const word=deck[pos];
+    if(end)return;
+    if(pins.has(word))pins.delete(word);else pins.add(word);
+    $('#pin').setAttribute('aria-pressed',pins.has(word));
+    save();
+  };
   function draw(){
+    $('#pin').hidden=end;
+    $('#pin').setAttribute('aria-pressed',!end&&pins.has(deck[pos]));
     $('#recorded').hidden=true;
     $('#undo').classList.remove('recent');
     const reading=kind==='reading';
@@ -78,7 +94,7 @@
     $('.actions').hidden=end;
     if(end){
       const empty=!deck.length;
-      $('#end h2').textContent=empty?({review:'復習する単語はありません',known:'まだ覚えた単語はありません',new:'すべて学習済みです'})[mode]:'このセットは終了です';
+      $('#end h2').textContent=empty?({pinned:'気になる語はありません',review:'復習する単語はありません',known:'まだ覚えた単語はありません',new:'すべて学習済みです'})[mode]:'このセットは終了です';
       $('#end p').textContent=empty&&mode==='review'?reveal.slice(0,-2)+'見た後に「復習する」を押すと、ここで練習できます。':'全'+words.length+'語のうち、覚えた語は'+count.known+'語、復習は'+count.review+'語です。';
       const complete=mode==='review'&&!empty;
       $('#end').classList.toggle('result',complete);
@@ -129,7 +145,7 @@
       void face.offsetWidth;
       face.classList.add('animate');
     }
-    save();
+    more();save();
   }
   function flip(){
     if(end)return;
@@ -210,13 +226,26 @@
     filter.onclick=()=>{scope=filter.dataset.scope;search()};
     $('#scope').append(filter);
   }
+  const pinned=document.createElement('button');
+  pinned.textContent='気になる';
+  pinned.dataset.scope='pinned';
+  pinned.onclick=()=>{scope='pinned';search()};
+  $('#scope').append(pinned);
+  const covers=new Set();
+  for(const b of $('#covers').children)b.onclick=()=>{
+    const field=b.dataset.cover;
+    if(covers.has(field))covers.delete(field);else covers.add(field);
+    const y=$('#results').scrollTop;
+    search();$('#results').scrollTop=y;
+  };
   function search(){
+    for(const b of $('#covers').children)b.setAttribute('aria-pressed',covers.has(b.dataset.cover));
     for(const filter of $('#scope').children)filter.setAttribute('aria-pressed',filter.dataset.scope===scope);
     const box=$('#results'),query=kana($('input').value.trim());
     box.replaceChildren();
     const matches=[];
     for(const c of records){
-      if(scope!=='all'&&status(c.word)!==scope)continue;
+      if(scope==='pinned'?!pins.has(c.word):scope!=='all'&&status(c.word)!==scope)continue;
       if(query&&!kana([c.word,c.reading,c.meaning].join(' ')).includes(query))continue;
       matches.push(c.word);
       const b=document.createElement('button');
@@ -232,6 +261,14 @@
       definition.textContent=c.meaning;
       entry.append(definition);
       b.append(entry,badge);
+      function conceal(field,node){
+        if(!covers.has(field))return;
+        node.classList.add('concealed');
+        node.setAttribute('aria-hidden','true');
+      }
+      conceal('reading',reading);conceal('meaning',definition);
+      const name=()=>b.setAttribute('aria-label',[c.word,reading.classList.contains('concealed')?'読み非表示':c.reading,definition.classList.contains('concealed')?'意味非表示':c.meaning,badge.textContent].join('、'));
+      name();
       b.setAttribute('aria-expanded','false');
       b.onclick=()=>{
         const open=box.querySelector('button[aria-expanded=true]');
@@ -239,6 +276,12 @@
           open.setAttribute('aria-expanded','false');
           open.nextElementSibling.remove();
           if(open===b)return;
+        }
+        const hidden=b.querySelector('.concealed');
+        if(hidden){
+          hidden.classList.remove('concealed');
+          hidden.removeAttribute('aria-hidden');
+          name();return;
         }
         const preview=document.createElement('div');
         preview.className='preview';
@@ -259,18 +302,19 @@
       box.append(b);
     }
     const practice=$('#study-matches button');
-    $('#study-matches').hidden=scope!=='review'||!matches.length;
-    practice.textContent=(kind==='reading'?'読み':'意味')+'の復習 '+matches.length+'語を練習';
+    $('#covers').hidden=!matches.length;
+    $('#study-matches').hidden=!['review','pinned'].includes(scope)||!matches.length;
+    practice.textContent=scope==='pinned'?'気になる '+matches.length+'語を練習':(kind==='reading'?'読み':'意味')+'の復習 '+matches.length+'語を練習';
     practice.onclick=()=>{
       if(!end)checkpoint(true);
       $('dialog').close();
-      mode='review';
+      mode=scope;
       reset(undefined,false,matches.slice());
     };
     $('#hits').textContent=box.childElementCount+' 語';
     if(!matches.length){
       const empty=document.createElement('p');
-      empty.textContent='見つかりませんでした';
+      empty.textContent=scope==='pinned'&&!query?'カードのしおりを押すと、ここに追加されます。':'見つかりませんでした';
       box.append(empty);
     }
     const note=document.createElement('p');
@@ -278,11 +322,16 @@
     box.append(note);
     box.scrollTop=0;
   }
+  let scrollPosition=0;
+  $('#results').addEventListener('scroll',()=>{
+    if($('dialog').open)scrollPosition=$('#results').scrollTop;
+  },{passive:true});
   $('#library').onclick=()=>{
-    scope='all';
-    $('input').value='';
+    covers.clear();
+    const previous=scrollPosition;
     search();
     $('dialog').showModal();
+    $('#results').scrollTop=previous;
     if(matchMedia('(pointer:fine)').matches)$('input').focus();
   };
   $('input').oninput=search;

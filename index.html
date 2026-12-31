@@ -49,6 +49,8 @@
    </span>
    <span class="flip"><svg><use href="#flip"/></svg><span id="prompt"></span></span>
   </button>
+  <button id="pin" aria-label="気になる" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z"/></svg></button>
+  <span id="more" aria-hidden="true" hidden>続き ↓</span>
   <div id="recorded" role="status" hidden></div>
   <div id="practice" role="group" aria-label="練習する内容">
    <button data-kind="meaning">意味</button><button data-kind="reading">読み</button>
@@ -77,6 +79,7 @@
  <input type="search" placeholder="単語・読み・意味から探す" aria-label="単語・読み・意味から探す" enterkeyhint="search">
  <div id="scope" role="group" aria-label="学習状況で絞り込み"></div>
  <div id="results"></div>
+ <div id="covers"><button data-cover="reading" aria-pressed="false">読みを隠す</button><button data-cover="meaning" aria-pressed="false">意味を隠す</button></div>
  <div id="study-matches" hidden><button></button></div>
 </dialog>
 <noscript>JavaScriptを有効にしてください。</noscript>

@@ -301,3 +301,21 @@ mark{color:var(--green);background:linear-gradient(transparent 64%,#bde9d9 64%);
  .stack #card #definition{padding-top:14px}
  .stack #card #definition .sentence{margin-top:12px;padding-inline:10px}
 }
+
+#pin{position:absolute;top:6px;right:79px;width:44px;height:44px;color:var(--green);z-index:1}
+#pin[aria-pressed=true] svg{fill:currentColor}
+#more{position:absolute;bottom:2px;left:8px;right:2px;display:flex;justify-content:center;align-items:flex-end;background:linear-gradient(transparent,var(--paper) 60%);height:42px;border-radius:0 0 19px 15px;padding-bottom:5px;color:var(--green);font-size:12px;font-weight:700;pointer-events:none}
+#covers{display:flex;gap:8px;flex:none;padding-block:6px}
+#covers button{flex:1;min-height:44px;border:1px solid var(--rule);font-size:13px;color:var(--green)}
+#covers button[aria-pressed=true]{background:var(--pale);border-color:var(--green)}
+#results .concealed{color:transparent;user-select:none;background:#e1ede6;border-radius:6px}
+#scope{gap:1px}
+#scope button{white-space:nowrap;font-size:12px;padding:0}
+@media(max-width:580px){
+ dialog:has(input:focus) #covers{display:none}
+ #scope button:last-child{flex:1.2}
+ #covers{border-top:1px solid var(--rule)}
+ dialog:has(#study-matches[hidden]) #covers{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}
+@media(max-height:600px){#pin{top:0;right:76px}}
+@media(max-height:480px){#results{max-height:none}#covers{background:var(--paper);position:sticky;bottom:0;z-index:2}dialog:has(#study-matches:not([hidden])) #covers{position:static}}
