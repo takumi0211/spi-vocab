@@ -50,12 +50,13 @@
    </span>
    <span class="flip"><svg><use href="#flip"/></svg><span id="prompt"></span></span>
   </button>
+  <button id="ten" hidden aria-pressed="false">10語ずつ</button>
   <button id="front" hidden aria-label="単語に戻る"><svg><use href="#flip"/></svg>表へ</button>
   <button id="pin" aria-label="気になる" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z"/></svg></button>
-  <span id="more" aria-hidden="true" hidden>続き ↓</span>
+  <span id="more" hidden><button>続きを読む ↓</button></span>
   <div id="recorded" role="status" hidden></div>
   <div id="practice" role="group" aria-label="練習する内容">
-   <button data-kind="meaning">意味</button><button data-kind="reading">読み</button>
+   <button data-kind="meaning">意味を練習</button><button data-kind="reading">読みを練習</button>
   </div>
   <section id="end" hidden>
    <img src="icon.svg" width="52" height="52" alt="">

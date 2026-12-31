@@ -21,21 +21,28 @@
   let shuffle=!!stored.shuffle;
   let deck=[],pos=0,back=false,end=false;
   const history=[];
+  // Keep a snapshot of the source order while the learner works in short sets.
+  let batch=null,subset=null;
+  const validSet=a=>Array.isArray(a)&&a.length>0&&a.every(w=>byWord.has(w));
+  const ordered=items=>words.filter(w=>items.includes(w));
+  const scopeName=()=>subset?'検索結果':mode==='pinned'?'気になる':'';
+
   const status=w=>progress[kind][w]||'new';
   const pool=()=>words.filter(w=>mode==='all'||(mode==='pinned'?pins.has(w):mode===status(w)));
   function save(){
     try{
-      localStorage.setItem(key,JSON.stringify({pins:[...pins],marks:progress.meaning,readings:progress.reading,kind,mode,shuffle,deck,pos,end}));
+      localStorage.setItem(key,JSON.stringify({pins:[...pins],marks:progress.meaning,readings:progress.reading,kind,mode,shuffle,deck,pos,end,batch,subset}));
     }catch{$('#warning').hidden=false}
   }
-  function reset(word,keepFirst=false,items=pool()){
-    deck=items;
-    if(shuffle){
-      for(let i=deck.length-1;i>0;i--){
-        const j=Math.floor(Math.random()*(i+1));
-        [deck[i],deck[j]]=[deck[j],deck[i]];
-      }
+  function mixWords(items){
+    for(let i=items.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [items[i],items[j]]=[items[j],items[i]];
     }
+    return items;
+  }
+  function reset(word,keepFirst=false,items=pool(),mix=shuffle){
+    deck=mix?mixWords(items):items;
     if(keepFirst&&shuffle&&deck.includes(word))deck.unshift(...deck.splice(deck.indexOf(word),1));
     pos=Math.max(0,deck.indexOf(word));
     end=!deck.length;
@@ -43,23 +50,44 @@
     draw();
   }
   function setMode(name,word){
+    batch=subset=null;
     mode=name;
     reset(word,true);
   }
+  function sliceBatch(start){
+    batch={source:batch?.source||deck,start};
+    reset(undefined,false,batch.source.slice(start,start+10),false);
+  }
+  $('#ten').onclick=()=>{
+    checkpoint(true);
+    if(!batch)return sliceBatch(pos);
+    const source=batch.source;
+    batch=null;
+    reset(deck[pos],false,source.slice(),false);
+  };
+  $('#more button').onclick=()=>{
+    const d=$('#definition');
+    d.scrollBy({top:Math.max(36,d.clientHeight-56),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+  };
   function more(){
     const d=$('#definition');
     $('#more').hidden=end||!back||d.scrollHeight-d.clientHeight-d.scrollTop<=8;
   }
   $('#definition').addEventListener('scroll',more,{passive:true});
   new ResizeObserver(more).observe($('#definition'));
-  $('#pin').onclick=()=>{
-    const word=deck[pos];
-    if(end)return;
+  function togglePin(word){
     if(pins.has(word))pins.delete(word);else pins.add(word);
-    $('#pin').setAttribute('aria-pressed',pins.has(word));
+    $('#pin').setAttribute('aria-pressed',pins.has(deck[pos]));
     save();
-  };
+  }
+  $('#pin').onclick=()=>{if(!end)togglePin(deck[pos])};
   function draw(){
+    $('#ten').hidden=end||back||(!batch&&deck.length<=10);
+    $('#ten').setAttribute('aria-pressed',!!batch);
+    $('#ten').textContent=batch?'区切り解除':'10語ずつ';
+    $('#ten').setAttribute('aria-label',batch?'10語ずつの練習を解除':'この語から10語ずつ練習');
+    $('#face').classList.remove('rated');
+
     $('#pin').hidden=end;
     $('#pin').setAttribute('aria-pressed',!end&&pins.has(deck[pos]));
     $('#recorded').hidden=true;
@@ -90,6 +118,7 @@
     $('#shuffle span').textContent=shuffle?'順番に戻す':'シャッフル';
     $('#undo').disabled=!history.length;
     $('#position').textContent=deck.length?(pos+1)+' / '+deck.length:'';
+    $('#position').dataset.label=scopeName();
     $('#prev').disabled=$('#next').disabled=end;
     $('#card').hidden=end;
     $('#end').hidden=!end;
@@ -103,20 +132,38 @@
       const empty=!deck.length;
       $('#end h2').textContent=empty?({pinned:'気になる語はありません',review:'復習する単語はありません',known:'まだ覚えた単語はありません',new:'すべて学習済みです'})[mode]:'このセットは終了です';
       $('#end p').textContent=empty&&mode==='review'?reveal.slice(0,-2)+'見た後に「復習する」を押すと、ここで練習できます。':'全'+words.length+'語のうち、覚えた語は'+count.known+'語、復習は'+count.review+'語です。';
-      const complete=mode==='review'&&!empty;
-      $('#end').classList.toggle('result',complete);
-      if(complete){
-        const learned=deck.filter(w=>status(w)==='known').length;
-        const left=deck.filter(w=>status(w)==='review');
-        $('#end h2').textContent=learned?learned+'語、覚えました':'ひと回りしました';
-        $('#end p').textContent='今回 '+deck.length+'語　残り '+left.length+'語';
-        const next=left.length?'review':count.review?'more':count.new?'new':'all';
-        $('#restart').textContent=left.length?'残り'+left.length+'語をもう一度':count.review?'他の復習語へ':count.new?'未学習へ進む':'すべての語から始める';
-        $('#restart').onclick=()=>left.length?reset(undefined,false,left.slice()):setMode(next==='more'?'review':next);
+      $('#end').classList.toggle('result',!empty);
+      const remaining=deck.filter(w=>status(w)==='new');
+      const review=deck.filter(w=>status(w)==='review');
+      const known=deck.length-review.length-remaining.length;
+      const restart=$('#restart');
+      if(!empty){
+        $('#end h2').textContent=batch?deck.length+'語、ひと区切り':known===deck.length?'すべて覚えました':remaining.length?'ひと通り見ました':'ひと回りしました';
+        $('#end p').replaceChildren();
+        for(const [name,n] of [['覚えた',known],['復習',review.length],['未学習',remaining.length]]){
+          const stat=document.createElement('span'),value=document.createElement('strong');
+          value.textContent=n;
+          stat.append(value,name);$('#end p').append(stat);
+        }
+      }
+      if(batch&&batch.start+deck.length<batch.source.length){
+        const start=batch.start+deck.length;
+        restart.textContent='次の'+Math.min(10,batch.source.length-start)+'語へ';
+        restart.onclick=()=>sliceBatch(start);
+      }else if(batch){
+        restart.textContent='通常の練習に戻る';
+        restart.onclick=()=>setMode(mode);
+      }else if(remaining.length||review.length){
+        const pending=remaining.length?remaining:review;
+        restart.textContent=(remaining.length?'未学習の':'復習する')+pending.length+'語をもう一度';
+        restart.onclick=()=>{
+          if(!subset&&mode!=='pinned')mode=remaining.length?'new':'review';
+          reset(undefined,false,pending.slice());
+        };
       }else{
-      const nextMode=(!empty&&count.review)?'review':'all';
-      $('#restart').textContent=nextMode==='review'?'復習 '+count.review+'語を練習':'すべての語から始める';
-      $('#restart').onclick=()=>setMode(nextMode);
+        const next=empty?'all':count.review?'review':count.new?'new':'all';
+        restart.textContent=next==='review'?'復習 '+count.review+'語を練習':next==='new'?'未学習へ進む':'すべての語から始める';
+        restart.onclick=()=>setMode(next);
       }
     }else{
       const c=byWord.get(deck[pos]);
@@ -144,6 +191,7 @@
       $('#definition').scrollTop=0;
       $('#card').classList.toggle('back',back);
       $('#card').setAttribute('aria-label',back?[c.word,c.reading,c.meaning,'例文',c.example,'単語に戻る'].join('。'):c.word+'。'+(reading?'':c.reading+'。')+reveal);
+      if(scopeName())$('#card').setAttribute('aria-label',scopeName()+'。'+$('#card').getAttribute('aria-label'));
       const verb=matchMedia('(pointer:fine)').matches?'クリック':'タップ';
       $('#prompt').textContent=verb+(back?'して単語に戻る':'して'+reveal);
       $('#reveal').hidden=back;
@@ -170,10 +218,11 @@
   for(const b of $('#practice').children)b.onclick=()=>{
     if(kind===b.dataset.kind)return;
     kind=b.dataset.kind;
-    reset(end?undefined:deck[pos],true);
+    batch=null;
+    reset(end?undefined:deck[pos],true,subset?.slice()||pool());
   };
   function checkpoint(sortOnly){
-    history.push({kind,mode,shuffle,deck,pos,back,sortOnly,before:status(deck[pos])});
+    history.push({kind,mode,shuffle,batch,subset,deck,pos,back,sortOnly,before:status(deck[pos])});
     if(history.length>50)history.shift();
   }
   function rate(value){
@@ -187,7 +236,8 @@
       const message=$('#recorded');
       const term=document.createElement('span');
       term.textContent=w;
-      message.replaceChildren(value==='known'?'✓ ':'↻ ',term,'を「'+labels[value]+'」に記録');
+      message.replaceChildren('前の語　',term,' → '+labels[value]);
+      if(!end)$('#face').classList.add('rated');
       message.dataset.state=value;
       message.hidden=false;
     }
@@ -195,13 +245,25 @@
   $('#undo').onclick=()=>{
     const old=history.pop();
     if(!old)return;
-    ({kind,mode,shuffle,deck,pos,back}=old);
+    ({kind,mode,shuffle,batch,subset,deck,pos,back}=old);
     if(!old.sortOnly)progress[kind][deck[pos]]=old.before;
     end=false;
     draw();
   };
   for(const b of tabs)b.onclick=()=>setMode(b.dataset.mode);
-  $('#shuffle').onclick=()=>{checkpoint(true);shuffle=!shuffle;reset(deck[pos],true)};
+  $('#shuffle').onclick=()=>{
+    checkpoint(true);shuffle=!shuffle;
+    const current=deck[pos];
+    const rearrange=items=>shuffle?mixWords(items.slice()):ordered(items);
+    const next=rearrange(deck);
+    if(shuffle)next.unshift(...next.splice(next.indexOf(current),1));
+    if(batch){
+      const {source,start}=batch;
+      const tail=rearrange(source.slice(start+deck.length));
+      batch={start,source:[...source.slice(0,start),...next,...tail]};
+    }
+    reset(current,false,next,false);
+  };
   $('#front').onclick=()=>{flip();$('#card').focus({preventScroll:true})};
   // Ignore rapid repeat taps when the same space becomes a different action.
   let lastTap=null;
@@ -307,6 +369,19 @@
       highlight(definition,c.meaning,query);
       entry.append(definition);
       b.append(entry,badge);
+      const row=document.createElement('div');
+      row.className='entry';
+      const pin=document.createElement('button');
+      pin.className='save-word';
+      pin.append($('#pin svg').cloneNode(true));
+      pin.setAttribute('aria-label',c.word+'を気になる語に登録');
+      pin.setAttribute('aria-pressed',pins.has(c.word));
+      pin.onclick=()=>{
+        togglePin(c.word);
+        pin.setAttribute('aria-pressed',pins.has(c.word));
+        if(scope==='pinned')updateMatches();
+      };
+      row.append(b,pin);
       function conceal(field,node){
         if(!covers.has(field))return;
         node.classList.add('concealed');
@@ -320,7 +395,7 @@
         const open=box.querySelector('button[aria-expanded=true]');
         if(open){
           open.setAttribute('aria-expanded','false');
-          open.nextElementSibling.remove();
+          open.parentElement.querySelector('.preview').remove();
           if(open===b)return;
         }
         const hidden=b.querySelector('.concealed');
@@ -342,32 +417,44 @@
         };
         preview.append(example,start);
         b.setAttribute('aria-expanded','true');
-        b.after(preview);
+        row.append(preview);
         preview.scrollIntoView({block:'nearest'});
       };
-      box.append(b);
+      box.append(row);
     }
-    const practice=$('#study-matches button');
-    $('#covers').hidden=!matches.length;
-    $('#study-matches').hidden=!['review','pinned'].includes(scope)||!matches.length;
-    const title=document.createElement('small');
-    title.textContent=scope==='pinned'?'気になる':(kind==='reading'?'読み':'意味')+'の復習';
-    practice.replaceChildren(title,matches.length+'語を練習');
-    practice.onclick=()=>{
-      if(!end)checkpoint(true);
-      $('dialog').close();
-      mode=scope;
-      reset(undefined,false,matches.slice());
-    };
-    $('#hits').textContent=box.childElementCount+' 語';
-    if(!matches.length){
-      const empty=document.createElement('p');
-      empty.textContent=scope==='pinned'&&!query?'カードのしおりを押すと、ここに追加されます。':'見つかりませんでした';
-      box.append(empty);
+    function updateMatches(){
+      const items=scope==='pinned'?matches.filter(w=>pins.has(w)):matches;
+      const practice=$('#study-matches button');
+      $('#covers').hidden=!items.length;
+      $('#study-matches').hidden=(!query&&!['review','pinned'].includes(scope))||!items.length;
+      const title=document.createElement('small');
+      title.textContent=query?'検索結果':scope==='pinned'?'気になる':(kind==='reading'?'読み':'意味')+'の復習';
+      practice.replaceChildren(title,items.length+'語を練習');
+      practice.onclick=()=>{
+        if(!end)checkpoint(true);
+        $('dialog').close();
+        mode=scope;batch=null;subset=query?items.slice():null;
+        reset(undefined,false,items.slice());
+      };
+      $('#hits').textContent=items.length+' 語';
     }
+    updateMatches();
     const note=document.createElement('p');
-    note.textContent='学習記録はこのブラウザに保存されます';
-    box.append(note);
+    if(!matches.length){
+      const elsewhere=query&&scope!=='all'&&records.some(c=>kana([c.word,c.reading,c.meaning].join(' ')).includes(query));
+      note.textContent=query?'「'+$('input').value.trim()+'」は見つかりません':scope==='pinned'?'しおりを押すと、ここに追加されます。':'この範囲に単語はありません。';
+      const clear=document.createElement('button');
+      clear.className='clear-search';
+      clear.textContent=elsewhere?'すべてから探す':query?'検索を消す':'すべての単語を見る';
+      clear.onclick=()=>{
+        if(elsewhere||!query)scope='all';else $('input').value='';
+        search();
+      };
+      box.append(note,clear);
+    }else{
+      note.textContent='学習記録はこのブラウザに保存されます';
+      box.append(note);
+    }
     box.scrollTop=0;
   }
   let scrollPosition=0;
@@ -404,7 +491,9 @@
     if(e.key==='1')rate('review');
     if(e.key==='2')rate('known');
   });
-  if(Array.isArray(stored.deck)&&stored.deck.length&&stored.deck.every(w=>byWord.has(w))&&stored.deck[stored.pos]&&(mode!=='all'||words.length===stored.deck.length)){
+  if(Array.isArray(stored.deck)&&stored.deck.length&&stored.deck.every(w=>byWord.has(w))&&stored.deck[stored.pos]&&(mode!=='all'||words.length===stored.deck.length||validSet(stored.subset)||validSet(stored.batch?.source))){
+    if(validSet(stored.subset))subset=stored.subset;
+    if(validSet(stored.batch?.source)&&Number.isInteger(stored.batch.start))batch=stored.batch;
     deck=stored.deck;
     pos=stored.pos;
     end=stored.end;
