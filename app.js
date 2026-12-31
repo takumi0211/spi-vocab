@@ -48,17 +48,19 @@
     words.forEach(w=>count[status(w)]++);
     $('#count').textContent=count.known+' / '+words.length+' 語';
     $('#percent').textContent=Math.floor(100*count.known/words.length)+'%';
+    $('progress').setAttribute('aria-label','覚えた '+$('#count').textContent+'、'+$('#percent').textContent);
     $('progress').max=words.length;
     $('progress').value=count.known;
     for(const b of tabs){
       const k=b.dataset.mode;
       b.setAttribute('aria-pressed',k===mode);
-      if(k!=='all')b.querySelector('small').textContent=count[k];
+      b.querySelector('small').textContent=k==='all'?words.length:count[k];
     }
     $('#shuffle').setAttribute('aria-pressed',shuffle);
     $('#shuffle').disabled=end;
     $('#undo').disabled=!history.length;
     $('#position').textContent=deck.length?(pos+1)+' / '+deck.length:'';
+    $('#prev').disabled=$('#next').disabled=end;
     $('#card').hidden=end;
     $('#end').hidden=!end;
     $('.actions').hidden=end;
@@ -79,8 +81,19 @@
       $('#word').classList.toggle('long',c.word.length>=5);
       $('#reading').textContent=back?c.reading:'';
       $('#meaning').textContent=back?c.meaning:'';
-      $('#example').textContent=back?c.example:'';
+      const example=$('#example');
+      example.replaceChildren();
+      if(back){
+        const at=c.example.indexOf(c.word);
+        if(at<0)example.textContent=c.example;
+        else{
+          const mark=document.createElement('mark');
+          mark.textContent=c.word;
+          example.append(c.example.slice(0,at),mark,c.example.slice(at+c.word.length));
+        }
+      }
       $('#definition').hidden=!back;
+      $('#definition').scrollTop=0;
       $('#card').classList.toggle('back',back);
       $('#card').setAttribute('aria-label',back?[c.word,c.reading,c.meaning,'例文',c.example,'単語に戻る'].join('。'):c.word+'。意味を見る');
       const verb=matchMedia('(pointer:fine)').matches?'クリック':'タップ';
@@ -131,6 +144,7 @@
   card.addEventListener('touchstart',e=>{
     touch=e.touches.length===1?e.touches[0]:null;
   },{passive:true});
+  card.addEventListener('touchcancel',()=>{touch=null},{passive:true});
   card.addEventListener('touchend',e=>{
     if(!touch||e.touches.length)return;
     const dx=e.changedTouches[0].clientX-touch.clientX;
@@ -154,27 +168,48 @@
     for(const c of records){
       if(query&&!kana([c.word,c.reading,c.meaning].join(' ')).includes(query))continue;
       const b=document.createElement('button');
-      b.textContent=c.word;
+      const entry=document.createElement('span');
+      entry.textContent=c.word;
       const reading=document.createElement('small');
       reading.textContent=c.reading;
       const badge=document.createElement('b');
       badge.textContent=labels[status(c.word)];
-      b.append(reading,badge);
+      badge.dataset.state=status(c.word);
+      entry.append(reading);
+      const definition=document.createElement('span');
+      definition.textContent=c.meaning;
+      entry.append(definition);
+      b.append(entry,badge);
       b.onclick=()=>{
         $('dialog').close();
         setMode('all',c.word);
       };
       box.append(b);
     }
-    if(!box.childElementCount)box.textContent='一致する単語はありません。';
+    $('#hits').textContent=box.childElementCount+' 語';
+    if(!box.childElementCount)box.textContent='見つかりませんでした';
+    const note=document.createElement('p');
+    note.textContent='学習記録はこのブラウザに保存されます';
+    box.append(note);
     box.scrollTop=0;
   }
   $('#library').onclick=()=>{
     $('input').value='';
     search();
     $('dialog').showModal();
+    if(matchMedia('(pointer:fine)').matches)$('input').focus();
   };
   $('input').oninput=search;
+  const viewport=window.visualViewport;
+  function fitLibrary(){
+    if(!viewport||viewport.scale!==1)return;
+    const dialog=$('dialog');
+    dialog.style.setProperty('--available',viewport.height+'px');
+    dialog.style.setProperty('--keyboard',Math.max(0,innerHeight-viewport.height-viewport.offsetTop)+'px');
+  }
+  viewport?.addEventListener('resize',fitLibrary);
+  viewport?.addEventListener('scroll',fitLibrary);
+  fitLibrary();
   document.addEventListener('keydown',e=>{
     if($('dialog').open||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
     if(e.key===' '&&!end){e.preventDefault();flip()}

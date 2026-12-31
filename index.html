@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f6f6ef">
+  <meta name="theme-color" content="#f3f7f1">
   <title>SPI 語彙帳</title>
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="style.css">
@@ -23,27 +23,22 @@
 </svg>
 <header>
  <h1><img src="icon.svg" width="36" height="36" alt="">SPI 語彙帳</h1>
- <button id="library"><svg><use href="#lens"/></svg>単語一覧</button>
+ <button id="library"><svg><use href="#lens"/></svg><span><span class="desktop">単語</span>一覧</span></button>
 </header>
 <main>
  <p id="warning" hidden>進捗を保存できません。ブラウザの設定を確認してください。</p>
  <div class="summary"><span><i></i>覚えた</span><strong id="count"></strong><span id="percent"></span></div>
  <progress aria-label="覚えた割合"></progress>
  <nav aria-label="出題範囲">
-  <button data-mode="all">すべて</button>
+  <button data-mode="all">すべて <small></small></button>
   <button data-mode="new">未学習 <small></small></button>
   <button data-mode="review">復習 <small></small></button>
   <button data-mode="known">覚えた <small></small></button>
  </nav>
- <div class="tools">
-  <button id="undo" disabled><svg><use href="#undo-icon"/></svg>取り消す</button>
-  <span id="position"></span>
-  <button id="shuffle" aria-pressed="false"><svg><use href="#mix"/></svg>シャッフル</button>
- </div>
  <div class="stack">
   <button id="card" aria-live="polite" aria-label="意味を見る">
    <span class="band"></span>
-   <span class="punch"></span><span id="badge"></span>
+   <span class="punch"></span><span id="position"></span><span id="badge"></span>
    <span id="face">
     <span id="word"></span>
     <span id="reading"></span>
@@ -61,17 +56,21 @@
   </section>
  </div>
  <div class="actions">
-  <button id="prev" aria-label="前のカード"><svg><use href="#arrow"/></svg></button>
   <button id="reveal"><svg><use href="#flip"/></svg>意味を見る</button>
   <button id="review" hidden><svg><use href="#repeat"/></svg>復習する</button>
   <button id="known" hidden><svg><use href="#tick"/></svg>覚えた</button>
-  <button id="next" aria-label="次のカード"><svg><use href="#arrow"/></svg></button>
  </div>
- <footer><span class="keys">Space でめくる　← → で移動　1 で復習　2 で覚えた</span>学習記録はこのブラウザに保存されます</footer>
+ <div class="tools">
+  <button id="prev" aria-label="前のカード"><svg><use href="#arrow"/></svg>前へ</button>
+  <button id="undo" disabled><svg><use href="#undo-icon"/></svg>取り消す</button>
+  <button id="shuffle" aria-pressed="false"><svg><use href="#mix"/></svg>シャッフル</button>
+  <button id="next" aria-label="次のカード"><svg><use href="#arrow"/></svg>次へ</button>
+ </div>
+ <footer><span class="keys">Space でめくる　← → で移動　1 で復習　2 で覚えた</span></footer>
 </main>
 <dialog aria-labelledby="heading">
- <form method="dialog"><h2 id="heading">単語一覧</h2><button aria-label="閉じる"><svg><use href="#close"/></svg></button></form>
- <input type="search" placeholder="単語・読み・意味から探す" aria-label="単語・読み・意味から探す" autofocus>
+ <form method="dialog"><h2 id="heading">単語一覧 <small id="hits"></small></h2><button aria-label="閉じる" autofocus><svg><use href="#close"/></svg></button></form>
+ <input type="search" placeholder="単語・読み・意味から探す" aria-label="単語・読み・意味から探す" enterkeyhint="search">
  <div id="results"></div>
 </dialog>
 <noscript>JavaScriptを有効にしてください。</noscript>
